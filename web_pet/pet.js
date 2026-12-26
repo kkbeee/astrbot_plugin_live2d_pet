@@ -170,6 +170,8 @@
     saccadeTargetY: 0,
     saccadeTimer: 1.8,
     lastMouseMoveTs: performance.now(),
+    cursorOverPet: false,
+    isVideoPlayerFg: false,
     blinkTimer: 2.5,
     blinkPhase: 0,
     blinkValue: 1.0,
@@ -1238,11 +1240,31 @@
     }
   }
 
+  function isVideoWatching() {
+    if (state.droppedAudioEl && !state.droppedAudioEl.paused) return false;
+    return !!(
+      (state.watch && state.watch.active && !state.watch.paused) ||
+      state.isVideoPlayerFg
+    );
+  }
+
+  function isVideoFocusActive() {
+    if (state.dazing || state.cursorOverPet) return false;
+    const watchGaze = !!(
+      state.watch &&
+      state.watch.active &&
+      !state.watch.paused &&
+      state.watch.watch_gaze !== false
+    );
+    return watchGaze || !!state.isVideoPlayerFg;
+  }
+
   function onMusicBeat(level, beat) {
     const audioCfg = (state.cfg && state.cfg.audio) || {};
-    if (audioCfg.enable_music_rhythm === false) {
+    if (audioCfg.enable_music_rhythm === false || isVideoWatching()) {
       state.music.level = 0;
       state.music.beat = 0;
+      state.music.earPulse = 0;
       return;
     }
     state.music.level = Math.max(0, Math.min(1, Number(level || 0)));
@@ -1728,12 +1750,14 @@
     // 1b) 平滑视线主控坐标（同步驱动 VTS 六轴控制器 AngleX/Y/Z 与 PositionX/Y/Z + 说话眼神交流感）
     const sa = state.speechAct;
     const ftActive = sa.followThroughUntilMs > nowMs;
-    const watchFocusActive =
-      !state.dazing &&
-      state.watch.active &&
-      !state.watch.paused &&
-      state.watch.watch_gaze &&
-      nowMs - state.lastMouseMoveTs > 2200;
+    const watchFocusActive = isVideoFocusActive();
+    const watchLookDir =
+      typeof window.screenX === "number" &&
+      typeof screen !== "undefined" &&
+      screen.availWidth > 0 &&
+      window.screenX + (window.innerWidth || 360) * 0.5 < screen.availWidth * 0.5
+        ? 1
+        : -1;
     let targetGx = 0;
     let targetGy = 0;
     if (!state.dazing) {
@@ -1744,14 +1768,10 @@
         // 思考态：微微斜向上方思索，开口瞬间立刻回正看你
         targetGx = 0.24 + 0.12 * Math.sin(nowSec * 0.65);
         targetGy = 0.22 + 0.06 * Math.cos(nowSec * 0.55);
-      } else if (watchFocusActive) {
-        // 观影专注视线：轻微偏头看向屏幕中央视频区
-        targetGx = -0.34 + 0.06 * Math.sin(nowSec * 0.42);
-        targetGy = 0.08 + 0.04 * Math.cos(nowSec * 0.35);
       } else if (sa.active && audioCfg.enable_speech_body !== false) {
         // 说话眼神交流：默认温和看向主人，害羞/嘴硬时先撇开再偷偷瞟回，思考词略微斜看再看回
         const elapsedS = Math.max(0, (nowMs - sa.startMs) * 0.001);
-        const mouseMix = winCfg.enable_mouse_track !== false ? 0.28 : 0.0;
+        const mouseMix = winCfg.enable_mouse_track !== false && !watchFocusActive ? 0.28 : 0.0;
         if (sa.gazeBias === "shy_avert") {
           const avertWave = Math.sin(elapsedS * 2.1);
           const avert = avertWave > 0.15 ? 1.0 : 0.0;
@@ -1768,12 +1788,17 @@
         // 问句收尾：盯住主人等回复
         targetGx = 0.0;
         targetGy = 0.08;
+      } else if (watchFocusActive) {
+        // 观影专注视线：安静偏头朝屏幕中央视频区凝视（不被视频区移动鼠标轻易抢走注意力）
+        const subtleMouse = winCfg.enable_mouse_track !== false && nowMs - state.lastMouseMoveTs < 1400 ? 0.08 : 0.0;
+        targetGx = watchLookDir * 0.28 + 0.03 * Math.sin(nowSec * 0.28) + state.gazeTargetX * subtleMouse;
+        targetGy = 0.06 + 0.02 * Math.cos(nowSec * 0.24) + state.gazeTargetY * subtleMouse;
       } else if (winCfg.enable_mouse_track !== false) {
         targetGx = state.gazeTargetX;
         targetGy = state.gazeTargetY;
       }
     }
-    const gazeLerp = Math.min(1.0, dtSec * 8.5);
+    const gazeLerp = Math.min(1.0, dtSec * (watchFocusActive && !sa.active ? 4.2 : 8.5));
     state.gazeX += (targetGx - state.gazeX) * gazeLerp;
     state.gazeY += (targetGy - state.gazeY) * gazeLerp;
 
@@ -1791,16 +1816,17 @@
     let poseBrowAngle = 0;
     let poseShock = 0;
 
-    // 2a) 有机多谐波待机微动（轻柔对称，不碰 LeanInput，保证默认站姿笔直自然）
+    // 2a) 有机多谐波待机微动（观影专注时自动降幅至 0.35x，保持安静沉稳的陪伴感）
     if (winCfg.enable_organic_idle !== false && !state.dazing) {
-      poseAngleX += Math.sin(bt * 0.37) * 2.2;
-      poseAngleY += (breathVal - 0.5) * 1.8 + Math.cos(bt * 0.49) * 1.2;
-      poseAngleZ += Math.sin(bt * 0.63 + 0.7) * 2.4 + Math.cos(bt * 1.11) * 0.8;
-      posePosX += Math.sin(bt * 0.41) * 1.8 + Math.sin(bt * 0.87 + 1.2) * 0.7;
-      posePosY += (breathVal - 0.5) * 2.4 + Math.cos(bt * 0.53) * 0.7;
-      poseBodyZ += Math.sin(bt * 0.59 + 0.2) * 2.2;
-      poseHipX += Math.sin(bt * 0.47 + 0.4) * 2.0 + Math.cos(bt * 0.93) * 0.6;
-      poseHipZ += Math.cos(bt * 0.57) * 1.6;
+      const idleAmp = watchFocusActive && !sa.active ? 0.35 : 1.0;
+      poseAngleX += Math.sin(bt * 0.37) * 2.2 * idleAmp;
+      poseAngleY += ((breathVal - 0.5) * 1.8 + Math.cos(bt * 0.49) * 1.2) * idleAmp;
+      poseAngleZ += (Math.sin(bt * 0.63 + 0.7) * 2.4 + Math.cos(bt * 1.11) * 0.8) * idleAmp;
+      posePosX += (Math.sin(bt * 0.41) * 1.8 + Math.sin(bt * 0.87 + 1.2) * 0.7) * idleAmp;
+      posePosY += ((breathVal - 0.5) * 2.4 + Math.cos(bt * 0.53) * 0.7) * idleAmp;
+      poseBodyZ += Math.sin(bt * 0.59 + 0.2) * 2.2 * idleAmp;
+      poseHipX += (Math.sin(bt * 0.47 + 0.4) * 2.0 + Math.cos(bt * 0.93) * 0.6) * idleAmp;
+      poseHipZ += Math.cos(bt * 0.57) * 1.6 * idleAmp;
     }
 
     // 2b) 五层情绪性格化说话肢体语言（起手吸气 + 7 种大肥鱼性格曲线 + 句中换重心点头 + 句末标点余韵）
@@ -1937,15 +1963,19 @@
       poseLean -= 3.5;
       posePosY -= 1.0;
     } else if (watchFocusActive) {
-      poseAngleZ -= 2.8;
+      poseAngleZ += watchLookDir * 2.0;
     }
 
-    // 2d) 桌面音乐律动（节拍驱动晃头、点头、摇胯）
+    // 2d) 桌面音乐律动（观影期间自动静默，避免把视频人声/音效当成蹦迪节拍）
     const m = state.music;
+    if (isVideoWatching()) {
+      m.level = 0;
+      m.beat = 0;
+    }
     const mRate = m.level > m.smoothLevel ? Math.min(1, dtSec * 16) : Math.min(1, dtSec * 5.5);
     m.smoothLevel += (m.level - m.smoothLevel) * mRate;
     m.smoothBeat += (m.beat - m.smoothBeat) * Math.min(1, dtSec * 18);
-    if (audioCfg.enable_music_rhythm !== false && !state.speaking && !state.dazing && m.smoothLevel > 0.02) {
+    if (audioCfg.enable_music_rhythm !== false && !isVideoWatching() && !state.speaking && !state.dazing && m.smoothLevel > 0.02) {
       const ml = m.smoothLevel;
       const mb = m.smoothBeat;
       poseAngleZ += m.swaySign * (ml * 6.5 + mb * 7.5);
@@ -2097,10 +2127,11 @@
       } catch (_) {}
     }
 
-    // 2) 眼神微扫视（Micro-saccades）：思考/犹豫时斜上飘思索，害羞时微微撇开眼，问句收尾稳稳盯住你
+    // 2) 眼神微扫视（Micro-saccades）：观影时保持安静轻微扫视屏幕，不再四处乱飘
     if (winCfg.enable_organic_idle !== false && !state.dazing) {
       const saEye = state.speechAct;
       const ftEye = saEye.followThroughUntilMs > nowMs;
+      const watchCalmEye = isVideoFocusActive() && !saEye.active && !state.thinking && !state.typingActive;
       state.saccadeTimer -= dtSec;
       if (state.saccadeTimer <= 0) {
         const idleCursor = nowMs - state.lastMouseMoveTs > 2200;
@@ -2120,6 +2151,10 @@
           state.saccadeTargetX = (Math.random() > 0.5 ? 1 : -1) * (0.24 + Math.random() * 0.18);
           state.saccadeTargetY = -0.10 + (Math.random() - 0.5) * 0.12;
           state.saccadeTimer = 0.9 + Math.random() * 1.4;
+        } else if (watchCalmEye) {
+          state.saccadeTargetX = (Math.random() - 0.5) * 0.08;
+          state.saccadeTargetY = (Math.random() - 0.5) * 0.05;
+          state.saccadeTimer = 3.0 + Math.random() * 2.8;
         } else if (idleCursor) {
           state.saccadeTargetX = (Math.random() - 0.5) * 0.42;
           state.saccadeTargetY = (Math.random() - 0.5) * 0.24;
@@ -2130,7 +2165,7 @@
           state.saccadeTimer = 1.8 + Math.random() * 2.2;
         }
       }
-      const sLerp = Math.min(1.0, dtSec * 8.5);
+      const sLerp = Math.min(1.0, dtSec * (watchCalmEye ? 4.0 : 8.5));
       state.saccadeX += (state.saccadeTargetX - state.saccadeX) * sLerp;
       state.saccadeY += (state.saccadeTargetY - state.saccadeY) * sLerp;
       try {
@@ -3388,7 +3423,7 @@
       updateLipSync(clampedMs / 1000);
       const fc = state.model.internalModel && state.model.internalModel.focusController;
       if (fc && typeof fc.focus === "function") {
-        if (!state.dazing && (winCfg.enable_mouse_track !== false || state.typingActive || state.thinking || state.speechAct.active || state.speechAct.followThroughUntilMs > now || (state.watch.active && !state.watch.paused && state.watch.watch_gaze))) {
+        if (!state.dazing && (winCfg.enable_mouse_track !== false || state.typingActive || state.thinking || state.speechAct.active || state.speechAct.followThroughUntilMs > now || isVideoFocusActive())) {
           fc.focus(state.gazeX, state.gazeY);
         } else {
           fc.focus(0, 0);
@@ -3616,16 +3651,20 @@
         case "watch_state":
           if (msg.watch) applyWatchState(msg.watch);
           break;
-        case "watch_react":
+        case "watch_react": {
+          const hasBigReact = !!(msg.sparkle || (Array.isArray(msg.expressions) && msg.expressions.length));
           if (Array.isArray(msg.expressions) && msg.expressions.length) {
             applyTemporaryExpressions(msg.expressions, 3.6);
           }
           if (msg.micro) applyMicro(msg.micro, 3.4);
-          if (msg.ear) triggerEar(msg.ear, 2.2);
+          if (msg.ear) triggerEar(msg.ear, 2.0);
           if (msg.sparkle) triggerSparkle(2.6);
-          state.touchBounce = Math.max(state.touchBounce, 0.45);
+          if (hasBigReact) {
+            state.touchBounce = Math.max(state.touchBounce, 0.16);
+          }
           markActive(false);
           break;
+        }
         case "clear_expressions":
           clearExpressions();
           break;
@@ -3713,6 +3752,7 @@
         state.lastMouseMoveTs = performance.now();
         if (msg.inside) {
           const overChar = !!detectBodyZone(cssX, cssY);
+          state.cursorOverPet = overChar;
           if (overChar) {
             markActive(true);
             handlePettingMove(cssX, cssY);
@@ -3727,9 +3767,12 @@
               scheduleHitRegionsUpdate(true);
             }
           }
-        } else if (!IS_PREVIEW && quickBar && !quickBar.hidden && !state.ctxOpen) {
-          quickBar.hidden = true;
-          scheduleHitRegionsUpdate(true);
+        } else {
+          state.cursorOverPet = false;
+          if (!IS_PREVIEW && quickBar && !quickBar.hidden && !state.ctxOpen) {
+            quickBar.hidden = true;
+            scheduleHitRegionsUpdate(true);
+          }
         }
       } else if (msg.type === "drag_motion") {
         onDragVelocity(Number(msg.vx || 0), Number(msg.vy || 0));
@@ -4200,15 +4243,22 @@
     "code", "cursor", "windsurf", "trae", "pycharm64", "idea64", "webstorm64",
     "devenv", "notepad++", "sublime_text",
   ]);
+  const VIDEO_PROCS = new Set([
+    "bilibili", "potplayermini64", "potplayermini", "mpv", "vlc",
+    "mpc-hc64", "mpc-be64", "iqiyi", "qyclient", "qqlive", "qqvideo",
+    "youku", "youkumedia", "danmaku", "douyu", "huya", "kodi",
+  ]);
 
   function handleForegroundApp(proc) {
     if (proc) state.lastFgProc = String(proc);
+    const pLow = String(proc || state.lastFgProc || "").toLowerCase();
+    state.isVideoPlayerFg = VIDEO_PROCS.has(pLow);
     const compCfg = (state.cfg && state.cfg.companion) || {};
     if (!compCfg.enable_app_sense) {
       state.tempWorkGlasses = false;
       return;
     }
-    const next = CODING_PROCS.has(String(proc || state.lastFgProc || "").toLowerCase());
+    const next = CODING_PROCS.has(pLow);
     if (next !== state.tempWorkGlasses) {
       state.tempWorkGlasses = next;
       markActive(false);
