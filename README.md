@@ -32,17 +32,23 @@
 
 > 运行环境要求：Windows 10 / 11（系统自带 Microsoft Edge WebView2 Runtime；若精简系统缺失，可前往微软官网安装 Evergreen WebView2 Runtime）。
 
-### 2. 下载并配置 Live2D 模型（可选）
-本插件仓库不包含大体积模型文件（保持插件本体轻量，约 1.4 MB）。你可以前往本仓库 [Releases 页面](https://github.com/kkbeee/astrbot_plugin_live2d_pet/releases) 按需下载配套的 **大肥鱼 Live2D 模型包（`dafeiyu_live2d_model.zip`）**，或使用任意你喜欢的 Cubism 4/5 模型：
+### 2. 获取并配置 Live2D 模型（可选）
+本插件仓库**不内置、也不重新分发**任何第三方 Live2D 完整模型文件（保持插件本体轻量，约 1.4 MB）。你可以自行获取配套的大肥鱼免费配布模型，或使用任意你喜欢的 Cubism 4/5 模型：
 
-1. 将 `dafeiyu_live2d_model.zip` 解压到本地任意无权限限制的目录，例如：`D:\Live2D\DeepSeek`
+> **大肥鱼（DeepSeek-chan）原版模型来源与署名**：
+> - 模型名称：DeepSeek-chan（大肥鱼）
+> - 原画及拆分：**神宫凉子**（Bilibili 搜索「神宫凉子」进入作者主页获取原始发布链接）
+> - Live2D 建模：**霓虹猫_NeonNeko**
+> - 模型性质：神宫凉子免费公开配布模型（请严格遵守模型附带的《使用须知》，禁止二次销售与擅自重新分发完整模型文件）
+
+1. 从原作者原始发布渠道下载并解压模型到本地任意目录，例如：`D:\Live2D\DeepSeek`
 2. 打开 AstrBot 左侧边栏 **「大肥鱼桌宠」**（或在插件配置中填写）：
    - 在 **「Live2D 模型目录路径」** 中填入解压后的文件夹路径（填 `D:\Live2D\DeepSeek` 或其外层目录均可，插件会自动向下搜索 `.model3.json`）。
    - 或者不填路径，直接将解压后的模型目录放进 `data/plugin_data/astrbot_plugin_live2d_pet/models/`，插件会自动探测。
 3. 点击保存并开启总开关即可拉起桌面伙伴。
 
-### 3. 下载并配置换装皮肤包（可选）
-如需使用 6 套定制皮肤（黑色礼服、白色礼服、圣诞限定、JK 制服、水手服、凤冠霞帔长/短裙），可前往 [Releases 页面](https://github.com/kkbeee/astrbot_plugin_live2d_pet/releases) 下载 `dafeiyu_skins_pack.zip`：
+### 3. 下载并配置二创换装皮肤包（可选）
+如需搭配 6 套免费二创换装贴图包（黑色礼服、白色礼服、圣诞限定、JK 制服、水手服、凤冠霞帔长/短裙），可前往 [Releases 页面](https://github.com/kkbeee/astrbot_plugin_live2d_pet/releases) 下载 `dafeiyu_skins_pack.zip`（**仅含二创贴图与挂件，不含原版模型文件，必须先自行获取上述原作者免费原版模型后方可使用；严禁商用或倒卖**）：
 
 1. 将 `dafeiyu_skins_pack.zip` 解压到本地任意目录，例如：`D:\Live2D\dafeiyu_skins`
 2. 在侧边栏 **「自定义皮肤包目录路径 (`skins_dir`)」** 填入该路径并保存（或直接放入 `data/plugin_data/astrbot_plugin_live2d_pet/skins/`）。
