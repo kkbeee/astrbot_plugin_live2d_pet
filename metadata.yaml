@@ -1,0 +1,13 @@
+name: astrbot_plugin_live2d_pet
+display_name: 大肥鱼桌宠
+author: dsh
+version: 1.5.0
+desc: 轻量级 Cubism 5 Live2D 桌面伙伴插件，支持总开关、2K/1K 贴图缓存降显存、动态降帧、全屏休眠、零 Token 语气与动作映射、大肥鱼语音口型同步、QQ 主会话双向联动及可视化侧边栏控制面板。
+short_desc: 轻量 Cubism 5 Live2D 桌宠与侧边栏控制台
+repo: https://github.com/kkbeee/astrbot_plugin_live2d_pet
+views:
+  - name: pet
+    target: plugin_page
+    title: 大肥鱼桌宠
+    icon: logo.png
+    description: 桌宠总开关、28 项表情动作与穿搭控制、语气映射配置、低占用性能预设与按需实时预览

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>大肥鱼桌宠</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <!-- 顶栏 -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-row">
+            <h1>大肥鱼桌宠</h1>
+            <span class="ver-badge" id="plugin-version">v1.0.0</span>
+            <span class="status-pill" id="host-pill">
+              <span class="status-dot"></span>
+              <span id="host-pill-text">检测中…</span>
+            </span>
+            <span class="pill soft" id="vram-pill">显存估算：—</span>
+          </div>
+          <p class="subtitle" id="subtitle">正在连接插件控制台…</p>
+        </div>
+        <div class="topbar-actions">
+          <label class="switch-pill" title="总开关：关闭时彻底结束桌面进程（0 内存/0 显存占用）">
+            <input type="checkbox" id="master-enable" />
+            <span class="switch-slider"></span>
+            <span class="switch-label">桌宠总开关</span>
+          </label>
+          <button type="button" class="btn ghost icon-btn" id="btn-refresh" title="刷新面板状态">↻</button>
+        </div>
+      </header>
+
+      <!-- 主标签栏 -->
+      <nav class="main-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="overview" role="tab">总览与演播台</button>
+        <button type="button" class="tab-btn" data-tab="mapping" role="tab">
+          语气与动作映射 <span class="tab-count" id="badge-tones">13</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="settings" role="tab">性能、会话与窗口</button>
+      </nav>
+
+      <div class="banner error-banner" id="error-banner" hidden></div>
+      <div class="toast-stack" id="toast-stack"></div>
+
+      <!-- TAB 1: 总览与演播台 -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="overview-layout">
+          <!-- 左：展示预览与进程状态 -->
+          <article class="card stage-card">
+            <div class="card-head">
+              <div>
+                <h2 id="model-title">角色展示</h2>
+                <p class="card-desc" id="model-meta">默认静态立绘省资源；按需开启面板实时渲染</p>
+              </div>
+              <button type="button" class="btn ghost sm" id="btn-toggle-preview">开启实时预览</button>
+            </div>
+
+            <div class="stage-viewport" id="stage-viewport">
+              <img id="static-preview-img" class="static-preview-img" alt="模型立绘预览" hidden />
+              <div id="static-preview-empty" class="stage-empty">未检测到立绘预览图</div>
+              <iframe id="live-preview-frame" class="live-preview-frame" hidden></iframe>
+              <div class="stage-badges">
+                <span class="stage-badge" id="stage-fps">FPS: 0</span>
+                <span class="stage-badge" id="stage-exp">当前：待机</span>
+              </div>
+            </div>
+
+            <div class="kv-grid" id="ov-kv"></div>
+
+            <div class="stage-actions">
+              <button type="button" class="btn primary" id="btn-host-start">▶ 拉起桌面宠</button>
+              <button type="button" class="btn danger-soft" id="btn-host-stop">⏹ 关闭释放</button>
+              <button type="button" class="btn ghost" id="btn-host-restart">↻ 重启宿主</button>
+              <button type="button" class="btn ghost" id="btn-reset-pos">↺ 重置位置</button>
+            </div>
+
+            <div class="quick-toggles">
+              <label class="chip-check">
+                <input type="checkbox" id="quick-audio" />
+                <span>桌面播音</span>
+              </label>
+              <label class="chip-check">
+                <input type="checkbox" id="quick-lock" />
+                <span>穿透锁定（防误触）</span>
+              </label>
+              <label class="chip-check">
+                <input type="checkbox" id="quick-fs-pause" />
+                <span>全屏自动休眠</span>
+              </label>
+            </div>
+
+            <div class="outfit-group" style="margin-top: 10px;">
+              <span class="outfit-label">快捷取景</span>
+              <div class="seg-group" id="quick-framing">
+                <button type="button" class="seg-btn" data-framing="upper">上半身</button>
+                <button type="button" class="seg-btn" data-framing="closeup">近景特写</button>
+                <button type="button" class="seg-btn" data-framing="full">全身（含双脚）</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- 右：28 项模型资产演播台 + 穿搭 + 联调测试 -->
+          <div class="deck-col">
+            <!-- 表情与特效 -->
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>表情与特效按键</h2>
+                  <p class="card-desc">支持多表情叠加；眼部特效（圈圈/爱心/＞＜/屑屑）自动互斥</p>
+                </div>
+                <button type="button" class="btn ghost sm" id="btn-clear-exp">✨ 清除全部</button>
+              </div>
+              <div class="chip-grid" id="exp-grid"></div>
+            </article>
+
+            <!-- VBridger 微表情 · 独立兽耳 · 隐藏彩蛋 -->
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>VBridger 微表情 · 独立兽耳 · 隐藏彩蛋</h2>
+                  <p class="card-desc">聊天语气与 8 部位互动自动联动；也可在这里直接点击把玩</p>
+                </div>
+              </div>
+              <div class="outfit-grid">
+                <div class="deck-subgroup">
+                  <div class="deck-subhead"><span>微表情（可与表情叠加）</span><span>VBridger</span></div>
+                  <div class="chip-grid" id="micro-grid"></div>
+                </div>
+                <div class="deck-subgroup">
+                  <div class="deck-subhead"><span>独立左右兽耳</span><span>后物理层</span></div>
+                  <div class="chip-grid" id="ear-grid"></div>
+                </div>
+                <div class="deck-subgroup">
+                  <div class="deck-subhead"><span>隐藏彩蛋与趣味互动</span><span>一键触发</span></div>
+                  <div class="chip-grid egg-grid">
+                    <button type="button" class="asset-btn" id="btn-egg-sparkle">✨ 宝石星光闪耀</button>
+                    <button type="button" class="asset-btn" id="btn-egg-foxtail">🌿 狗尾草放大摇曳</button>
+                    <button type="button" class="asset-btn" id="btn-egg-daze">💤 预览 13s 打盹动画</button>
+                    <button type="button" class="asset-btn" id="btn-egg-wind">🌬 吹一阵风</button>
+                    <button type="button" class="asset-btn" id="btn-egg-ahoge">🌱 拔掉呆毛 (8s)</button>
+                    <button type="button" class="asset-btn" id="btn-egg-pomo">🍅 开启/停用番茄钟</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- 手势与动作 -->
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>手势与动作动画</h2>
+                  <p class="card-desc">配对开/关切换动画，自动过渡回默认手势</p>
+                </div>
+              </div>
+              <div class="chip-grid" id="gesture-grid"></div>
+            </article>
+
+            <!-- 常驻穿搭与体型 -->
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>常驻穿搭与体型（持久化记忆）</h2>
+                  <p class="card-desc">独立于聊天临时表情层，切换后自动保存并在重启后恢复</p>
+                </div>
+              </div>
+              <div class="outfit-grid">
+                <div class="outfit-group">
+                  <span class="outfit-label">服装皮肤包</span>
+                  <div class="seg-group" id="outfit-skin"></div>
+                </div>
+                <div class="outfit-group">
+                  <span class="outfit-label">体型切换</span>
+                  <div class="seg-group" id="outfit-body">
+                    <button type="button" class="seg-btn" data-body="default">默认体型</button>
+                    <button type="button" class="seg-btn" data-body="type1">体型 1</button>
+                    <button type="button" class="seg-btn" data-body="type2">体型 2</button>
+                  </div>
+                </div>
+                <div class="outfit-group">
+                  <span class="outfit-label">眼镜配件</span>
+                  <div class="seg-group" id="outfit-glasses">
+                    <button type="button" class="seg-btn" data-glasses="none">无眼镜</button>
+                    <button type="button" class="seg-btn" data-glasses="black">黑框眼镜</button>
+                    <button type="button" class="seg-btn" data-glasses="monocle">单片眼镜</button>
+                  </div>
+                </div>
+                <div class="outfit-group">
+                  <span class="outfit-label">原生微风物理</span>
+                  <div class="seg-group" id="outfit-wind">
+                    <button type="button" class="seg-btn" data-wind="off">关闭</button>
+                    <button type="button" class="seg-btn" data-wind="gentle">轻风</button>
+                    <button type="button" class="seg-btn" data-wind="medium">微风</button>
+                    <button type="button" class="seg-btn" data-wind="strong">清风</button>
+                  </div>
+                </div>
+                <div class="outfit-switches">
+                  <label class="chip-check"><input type="checkbox" data-outfit="skirt_short" /><span>裙长切换</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="chest_cloth" /><span>胸口衣服</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="barefoot" /><span>脱鞋</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="tail_hidden" /><span>隐藏尾巴</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="hide_headdress" /><span>摘女仆头箍</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="hide_hairpin" /><span>摘双蓝发夹</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="hide_back_bow" /><span>藏身后大结</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="hide_pen" /><span>藏胸前钢笔</span></label>
+                  <label class="chip-check"><input type="checkbox" data-outfit="hide_ahoge" /><span>隐藏呆毛</span></label>
+                </div>
+              </div>
+            </article>
+
+            <!-- 零 Token 台词演练测试 -->
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>台词联动快速演练（0 Token）</h2>
+                  <p class="card-desc">直接测试 [语气·档] 与 【动作】 映射、气泡显示与模拟口型</p>
+                </div>
+              </div>
+              <div class="inline-row">
+                <input
+                  type="text"
+                  id="test-speak-input"
+                  class="input"
+                  value="[害羞·强]哼，才不是特意在等你测试呢！【抚胸】"
+                />
+                <button type="button" class="btn primary" id="btn-test-speak">发送演练</button>
+              </div>
+              <div class="quick-samples" id="quick-samples">
+                <button type="button" class="sample-chip" data-sample="[害羞·强]哼，才不是特意在等你测试呢！【抚胸】">羞涩傲娇</button>
+                <button type="button" class="sample-chip" data-sample="[高兴·强]哇！主人今天也超厉害的！【星星眼】">元气夸夸</button>
+                <button type="button" class="sample-chip" data-sample="[生气·强]喂！不许趁我不注意摸鱼啦！【竖食指】">炸毛监督</button>
+                <button type="button" class="sample-chip" data-sample="[委屈·中]呜……主人好久没理我了，连耳朵都耷拉下来了……">委屈撒娇</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 语气与动作映射 -->
+      <section id="tab-mapping" class="tab-panel" hidden>
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>零 Token 语气 → 表情映射表</h2>
+              <p class="card-desc">无需向 LLM 注入额外提示词，直接解析人设自带的 <code>[语气·档]</code> 与 <code>【动作】</code></p>
+            </div>
+            <div class="btn-row">
+              <label class="chip-check">
+                <input type="checkbox" id="map-enable" />
+                <span>启用自动表情映射</span>
+              </label>
+              <button type="button" class="btn primary sm" id="btn-save-mapping">保存映射</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label class="field inline-field">
+              <span>表情自动回正秒数</span>
+              <input type="number" id="map-reset-sec" class="input sm-input" min="2" max="60" step="0.5" />
+            </label>
+            <label class="field inline-field">
+              <span>思考中触发特效</span>
+              <select id="map-thinking-exp" class="input sm-input"></select>
+            </label>
+          </div>
+
+          <div class="mapping-list" id="tone-mapping-list"></div>
+        </article>
+
+        <article class="card" style="margin-top: 14px;">
+          <div class="card-head">
+            <div>
+              <h2>【动作】关键词自动触发规则</h2>
+              <p class="card-desc">匹配台词或 <code>【动作】</code> 中的关键词，自动叠加手势动画或特效</p>
+            </div>
+          </div>
+          <div class="action-rules-grid" id="action-rules-grid"></div>
+        </article>
+      </section>
+
+      <!-- TAB 3: 性能、会话与窗口 -->
+      <section id="tab-settings" class="tab-panel" hidden>
+        <div class="settings-grid">
+          <!-- 性能与低占用预设 -->
+          <article class="card full-span">
+            <div class="card-head">
+              <div>
+                <h2>低占用性能档位（显存与帧率控制）</h2>
+                <p class="card-desc">在插件数据目录自动生成降采样贴图缓存（绝不修改 VTube Studio 原模型），并优先使用核显</p>
+              </div>
+              <button type="button" class="btn ghost sm" id="btn-warm-cache">预热贴图缓存</button>
+            </div>
+            <div class="preset-grid" id="preset-grid"></div>
+            <div class="form-grid-4">
+              <label class="field">
+                <span>活跃帧率 (FPS)</span>
+                <input type="number" id="cfg-active-fps" class="input" min="12" max="60" />
+              </label>
+              <label class="field">
+                <span>待机降帧 (FPS)</span>
+                <input type="number" id="cfg-idle-fps" class="input" min="5" max="30" />
+              </label>
+              <label class="field">
+                <span>空闲降帧延迟 (秒)</span>
+                <input type="number" id="cfg-idle-after" class="input" min="1" max="30" step="0.5" />
+              </label>
+              <label class="field">
+                <span>GPU 偏好（重启宿主生效）</span>
+                <select id="cfg-power-pref" class="input">
+                  <option value="low-power">核显优先 (low-power)</option>
+                  <option value="default">系统默认 (default)</option>
+                  <option value="high-performance">独显优先 (high-performance)</option>
+                </select>
+              </label>
+            </div>
+          </article>
+
+          <!-- 对话会话绑定 -->
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>主会话同轨绑定（QQ ↔ 桌宠）</h2>
+                <p class="card-desc">桌宠输入框发消息会注入此会话，QQ 照常回复，桌宠同步演绎</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfg-bind-umo">绑定主会话 UMO（留空则自动跟随最近私聊）</label>
+              <select id="cfg-bind-umo-select" class="input"></select>
+              <input type="text" id="cfg-bind-umo" class="input" placeholder="如 aiocqhttp:FriendMessage:123456" style="margin-top:6px;" />
+            </div>
+            <div class="check-stack">
+              <label class="chip-check"><input type="checkbox" id="cfg-mirror-private" /><span>未指定绑定时镜像所有私聊会话</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-mirror-proactive" /><span>镜像主动消息（可选，需配合主动消息插件）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-show-inner" /><span>气泡显示（）里的心理活动</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-show-tone" /><span>气泡保留 [语气·档] 标签</span></label>
+            </div>
+            <label class="field" style="margin-top: 10px;">
+              <span>气泡停留秒数 (秒)</span>
+              <input type="number" id="cfg-bubble-hold" class="input" min="2" max="30" step="0.5" />
+            </label>
+          </article>
+
+          <!-- 音频与口型 -->
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>语音播音与口型同步</h2>
+                <p class="card-desc">支持联动任意 TTS 语音插件产出的音频做真实波形口型（可在下方「可选插件联动」中开关）</p>
+              </div>
+            </div>
+            <div class="check-stack">
+              <label class="chip-check"><input type="checkbox" id="cfg-play-audio" /><span>默认在桌面播放 TTS 语音</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-pseudo-lip" /><span>静音或纯文字时启用节奏模拟口型</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-vb-lipsync" /><span>VBridger 真五元音口型（文本韵母 + 声波融合）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-speech-body" /><span>情绪性格化说话肢体（起承转合 + 标点收尾）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-tail-mood" /><span>6 节鲸鱼大尾巴随情绪摆动</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-music-rhythm" /><span>桌面音乐律动（电脑放歌时跟着晃头抖耳）</span></label>
+            </div>
+            <div class="form-grid-2" style="margin-top: 10px;">
+              <label class="field">
+                <span>播音音量 (<span id="lbl-volume">85%</span>)</span>
+                <input type="range" id="cfg-volume" min="0" max="1" step="0.05" />
+              </label>
+              <label class="field">
+                <span>口型幅度增益 (<span id="lbl-lip-gain">1.35</span>)</span>
+                <input type="range" id="cfg-lip-gain" min="0.4" max="2.5" step="0.05" />
+              </label>
+              <label class="field">
+                <span>说话灵动幅度 (<span id="lbl-liveliness">100%</span>)</span>
+                <input type="range" id="cfg-speech-liveliness" min="0.3" max="1.6" step="0.05" />
+              </label>
+            </div>
+          </article>
+
+          <!-- 窗口、取景与模型路径 -->
+          <article class="card full-span">
+            <div class="card-head">
+              <div>
+                <h2>窗口外观、互动与模型路径</h2>
+                <p class="card-desc">默认上半身取景更适合桌面互动；也支持更换其它 Cubism 4/5 模型目录</p>
+              </div>
+              <button type="button" class="btn ghost sm" id="btn-rescan-model">重新扫描模型</button>
+            </div>
+            <div class="form-grid-4">
+              <label class="field">
+                <span>取景方式</span>
+                <select id="cfg-framing" class="input">
+                  <option value="upper">上半身（推荐）</option>
+                  <option value="closeup">近景特写</option>
+                  <option value="full">全身立绘</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>窗口宽度 (px)</span>
+                <input type="number" id="cfg-win-w" class="input" min="200" max="900" />
+              </label>
+              <label class="field">
+                <span>窗口高度 (px)</span>
+                <input type="number" id="cfg-win-h" class="input" min="240" max="1200" />
+              </label>
+              <label class="field">
+                <span>窗口透明度 (<span id="lbl-opacity">100%</span>)</span>
+                <input type="range" id="cfg-opacity" min="0.3" max="1" step="0.05" />
+              </label>
+            </div>
+            <div class="check-row" style="margin-top: 10px;">
+              <label class="chip-check"><input type="checkbox" id="cfg-auto-launch" /><span>AstrBot 启动时自动拉起桌宠</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-topmost" /><span>窗口始终置顶</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-mouse-track" /><span>全局鼠标视线追踪</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-touch-react" /><span>精细 8 部位点击与连戳互动</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-petting" /><span>鼠标来回揉头 / 顺耳互动</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-daze-egg" /><span>挂机自动打盹彩蛋</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-idle-motion" /><span>启用待机动画 (IDLE)</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-organic-idle" /><span>有机呼吸微晃与眼神微扫视</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-drag-inertia" /><span>拖拽惯性物理 + 拎起来晃晕彩蛋</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-typing-gaze" /><span>打字专注凝视（歪头盯着输入框）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-circadian" /><span>昼夜生物钟（深夜微困半眯眼）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-atmosphere" /><span>柔和接触投影与昼夜氛围光效</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-micro-auto" /><span>聊天自动叠加 VBridger 微表情</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-ear-auto" /><span>来消息 / 聊天联动兽耳动作</span></label>
+            </div>
+            <div class="form-grid-4" style="margin-top: 12px;">
+              <label class="field">
+                <span>挂机打盹延迟 (秒)</span>
+                <input type="number" id="cfg-daze-sec" class="input" min="30" max="3600" step="10" />
+              </label>
+              <div class="field" style="grid-column: span 3;">
+                <label for="cfg-model-dir">Live2D 模型目录路径（解压模型包后填入含 .model3.json 的目录，留空则自动探测 models 目录）</label>
+                <input type="text" id="cfg-model-dir" class="input" placeholder="例如：D:\Models\DeepSeek（解压后的模型文件夹路径）" />
+              </div>
+              <div class="field" style="grid-column: span 4;">
+                <label for="cfg-skins-dir">自定义皮肤包目录路径（可选，解压皮肤包后填入目录即可直接换装；留空自动扫描默认 skins 目录）</label>
+                <input type="text" id="cfg-skins-dir" class="input" placeholder="例如：D:\Models\dafeiyu_skins（支持总皮肤目录或单个皮肤目录）" />
+              </div>
+            </div>
+          </article>
+
+          <!-- 可选其他插件联动 -->
+          <article class="card full-span">
+            <div class="card-head">
+              <div>
+                <h2>可选插件联动（均非必需，可按需开启或留空）</h2>
+                <p class="card-desc" id="integ-detected-hint">不安装任何其他插件也可完整使用桌宠；若同时装有语音、主动消息、陪看或翻唱插件，在此按需配置</p>
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="chip-check"><input type="checkbox" id="cfg-integ-tts" /><span>联动语音插件（自动捕获任意 TTS 插件的音频做桌面播音与真口型）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-integ-watch" /><span>联动陪看插件（允许外部陪看插件如 bili_vision 推送表情与伴看播报）</span></label>
+            </div>
+            <div class="form-grid-4" style="margin-top: 10px;">
+              <label class="field">
+                <span>语音配对等待 (秒，0=立即出字)</span>
+                <input type="number" id="cfg-integ-tts-wait" class="input" min="0" max="5" step="0.1" />
+              </label>
+              <label class="field">
+                <span>主动消息前缀 (可选)</span>
+                <input type="text" id="cfg-integ-proactive-prefix" class="input" placeholder="默认 proactive" />
+              </label>
+              <label class="field">
+                <span>陪看事件标记键 (可选)</span>
+                <input type="text" id="cfg-integ-watch-key" class="input" placeholder="默认 bili_watch_origin" />
+              </label>
+              <label class="field">
+                <span>外部推送 Token (可选，留空本机免密)</span>
+                <input type="text" id="cfg-integ-ext-token" class="input" placeholder="留空仅允许本机 127.0.0.1 调用" />
+              </label>
+              <label class="field" style="grid-column: span 2;">
+                <span>跳过语音口型的事件键（逗号分隔，防翻唱 MP3 误触发说话口型）</span>
+                <input type="text" id="cfg-integ-skip-tts" class="input" placeholder="默认 rvc_skip_tts" />
+              </label>
+              <label class="field" style="grid-column: span 2;">
+                <span>忽略冒泡的其他插件指令键（逗号分隔，避免管理指令刷气泡）</span>
+                <input type="text" id="cfg-integ-ignore-cmd" class="input" placeholder="默认 tts_gsv_cmd" />
+              </label>
+            </div>
+          </article>
+
+          <!-- 桌面真陪伴与场景感知 -->
+          <article class="card full-span">
+            <div class="card-head">
+              <div>
+                <h2>桌面陪伴与场景感知（0 Token · 纯本机运行）</h2>
+                <p class="card-desc">电量/负载提醒、写代码自动戴黑框眼镜、番茄钟/喝水/整点报时与拖放投喂（绝不上传隐私）</p>
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="chip-check"><input type="checkbox" id="cfg-sys-monitor" /><span>笔记本低电量与高负载感知</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-app-sense" /><span>写代码/办公软件自动戴黑框眼镜</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-hourly-chime" /><span>整点温柔报时（08:00–23:00）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-late-night" /><span>深夜活跃关怀（00:30 后催早睡）</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-hydrate" /><span>开启定时喝水 / 久坐提醒</span></label>
+              <label class="chip-check"><input type="checkbox" id="cfg-file-drop" /><span>允许拖放音频/图片/文本投喂大肥鱼</span></label>
+            </div>
+            <div class="form-grid-4" style="margin-top: 10px;">
+              <label class="field">
+                <span>番茄钟时长 (分钟)</span>
+                <input type="number" id="cfg-pomo-min" class="input" min="5" max="90" />
+              </label>
+              <label class="field">
+                <span>喝水提醒间隔 (分钟)</span>
+                <input type="number" id="cfg-hydrate-min" class="input" min="15" max="240" />
+              </label>
+            </div>
+          </article>
+        </div>
+
+        <div class="save-bar" id="save-bar" hidden>
+          <span id="save-bar-hint">有未保存的配置改动</span>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="btn-discard">撤销</button>
+            <button type="button" class="btn primary" id="btn-save-settings">保存并实时生效</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

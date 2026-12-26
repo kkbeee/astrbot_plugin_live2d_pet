@@ -1,0 +1,32 @@
+{
+  "enable": {
+    "description": "桌宠总开关（建议在侧边栏「大肥鱼桌宠」面板中操作）",
+    "type": "bool",
+    "default": false
+  },
+  "model_dir": {
+    "description": "Live2D 模型目录路径（解压模型包后填入包含 .model3.json 的目录，留空则自动尝试 data/models 或 plugin/models）",
+    "type": "string",
+    "default": ""
+  },
+  "skins_dir": {
+    "description": "自定义服装皮肤包目录路径（可选，解压皮肤包后填入目录；留空则自动扫描 plugin_data/skins 与插件内 skins 目录）",
+    "type": "string",
+    "default": ""
+  },
+  "server_port": {
+    "description": "本机桌宠 WebSocket/静态资源服务端口（仅监听 127.0.0.1）",
+    "type": "int",
+    "default": 18765
+  },
+  "enable_tts_sync": {
+    "description": "可选联动：捕获 AstrBot 语音插件音频（如 tts_gsv 等）同步桌面播音与真口型",
+    "type": "bool",
+    "default": true
+  },
+  "enable_watch_bridge": {
+    "description": "可选联动：允许外部陪看插件（如 bili_vision）通过本机接口联动桌宠表情与播报",
+    "type": "bool",
+    "default": false
+  }
+}

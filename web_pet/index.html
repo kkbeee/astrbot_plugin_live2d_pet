@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>大肥鱼桌宠</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app" class="pet-root">
+      <!-- Live2D WebGL 画布 -->
+      <canvas id="l2d-canvas"></canvas>
+
+      <!-- 预览模式状态角标 -->
+      <div id="preview-hud" class="preview-hud" hidden>
+        <span id="preview-fps">0 FPS</span>
+        <span id="preview-exp">待机</span>
+      </div>
+
+      <!-- 番茄钟倒计时浮标 -->
+      <button type="button" id="pomo-pill" class="pomo-pill" title="点击停止当前番茄钟" hidden>🍅 25:00</button>
+
+      <!-- 一起看视频观影状态浮标 -->
+      <button type="button" id="watch-pill" class="watch-pill" title="点击暂停/继续一起看" hidden>📺 00:00 · 陪看中</button>
+
+      <!-- 拖放投喂提示蒙层 -->
+      <div id="drop-overlay" class="drop-overlay" hidden>
+        <div class="drop-box">✨ 松手投喂给大肥鱼<br /><span>支持音频跟跳 · 图片看图 · 文本提问</span></div>
+      </div>
+
+      <!-- 思考 / 对话气泡 -->
+      <div id="bubble-wrap" class="bubble-wrap" hidden>
+        <div id="bubble" class="bubble">
+          <div id="bubble-meta" class="bubble-meta" hidden></div>
+          <div id="bubble-text" class="bubble-text"></div>
+        </div>
+      </div>
+
+      <!-- 悬浮快捷工具条（仅鼠标移到角色区域且未锁穿透时淡入） -->
+      <div id="quick-bar" class="quick-bar" hidden>
+        <button type="button" class="qb-btn" id="qb-chat" title="打开/收起快捷对话输入">💬</button>
+        <button type="button" class="qb-btn" id="qb-mute" title="切换桌面播音">🔊</button>
+        <button type="button" class="qb-btn" id="qb-frame" title="切换取景（上半身/全身/特写）">🖼</button>
+        <button type="button" class="qb-btn" id="qb-clear" title="清除当前临时表情">✨</button>
+      </div>
+
+      <!-- 底部快捷聊天输入条 -->
+      <form id="chat-box" class="chat-box" hidden>
+        <input
+          id="chat-input"
+          type="text"
+          autocomplete="off"
+          placeholder="和大肥鱼聊聊…（同步 QQ）"
+          maxlength="400"
+        />
+        <button type="submit" id="chat-send" class="chat-send">发送</button>
+        <button type="button" id="chat-close" class="chat-close" title="收起">×</button>
+      </form>
+
+      <!-- 自定义右键菜单（含快捷表情/穿搭二级抽屉、番茄钟与喝水提醒） -->
+      <div id="ctx-menu" class="ctx-menu" hidden>
+        <button type="button" data-act="chat">💬 快捷对话输入</button>
+        <button type="button" data-act="watch_tts" id="ctx-watch-tts" hidden>💬 立刻聊这一段</button>
+        <button type="button" data-act="watch_pause" id="ctx-watch-pause" hidden>⏸ 暂停一起看</button>
+        <button type="button" data-act="watch_stop" id="ctx-watch-stop" hidden>⏹ 结束一起看</button>
+        <button type="button" data-act="pomodoro" id="ctx-pomo">🍅 开启 25 分钟番茄钟</button>
+        <button type="button" data-act="hydrate" id="ctx-hydrate">💧 开启喝水久坐提醒</button>
+        <div class="ctx-sep"></div>
+        <button type="button" data-act="toggle_exp_drawer" id="ctx-exp-toggle">🎭 快捷表情与手势 ▸</button>
+        <div id="ctx-exp-drawer" class="ctx-drawer" hidden>
+          <div class="ctx-chips">
+            <button type="button" class="ctx-chip" data-exp="脸红">脸红</button>
+            <button type="button" class="ctx-chip" data-exp="爱心眼">爱心眼</button>
+            <button type="button" class="ctx-chip" data-exp="兔牙">兔牙</button>
+            <button type="button" class="ctx-chip" data-exp="＞＜">＞＜眼</button>
+            <button type="button" class="ctx-chip" data-exp="屑屑眼">屑屑眼</button>
+            <button type="button" class="ctx-chip" data-exp="流泪">流泪</button>
+            <button type="button" class="ctx-chip" data-micro="puff">鼓腮帮</button>
+            <button type="button" class="ctx-chip" data-micro="wink">Wink</button>
+            <button type="button" class="ctx-chip" data-micro="tongue">吐舌</button>
+            <button type="button" class="ctx-chip" data-gest="hand_chest">抚胸手</button>
+            <button type="button" class="ctx-chip" data-gest="point_finger">竖食指</button>
+            <button type="button" class="ctx-chip" data-gest="foxtail">狗尾草</button>
+            <button type="button" class="ctx-chip" data-act="sparkle">✨星光</button>
+            <button type="button" class="ctx-chip" data-act="wind_gust">🌬吹阵风</button>
+            <button type="button" class="ctx-chip" data-act="pull_ahoge">🌱拔呆毛</button>
+          </div>
+        </div>
+        <button type="button" data-act="toggle_outfit_drawer" id="ctx-outfit-toggle">👗 快捷穿搭切换 ▸</button>
+        <div id="ctx-outfit-drawer" class="ctx-drawer" hidden>
+          <div class="ctx-chips">
+            <button type="button" class="ctx-chip" data-outfit-act="cycle_skin">切皮肤</button>
+            <button type="button" class="ctx-chip" data-outfit-act="cycle_glasses">切眼镜</button>
+            <button type="button" class="ctx-chip" data-outfit-act="cycle_body">切体型</button>
+            <button type="button" class="ctx-chip" data-outfit-act="skirt_short">切裙长</button>
+            <button type="button" class="ctx-chip" data-outfit-act="chest_cloth">胸口衣</button>
+            <button type="button" class="ctx-chip" data-outfit-act="barefoot">穿/脱鞋</button>
+            <button type="button" class="ctx-chip" data-outfit-act="tail_hidden">藏/显尾</button>
+            <button type="button" class="ctx-chip" data-outfit-act="hide_headdress">摘头箍</button>
+            <button type="button" class="ctx-chip" data-outfit-act="hide_hairpin">摘发夹</button>
+            <button type="button" class="ctx-chip" data-outfit-act="hide_back_bow">藏背结</button>
+            <button type="button" class="ctx-chip" data-outfit-act="hide_pen">藏钢笔</button>
+            <button type="button" class="ctx-chip" data-outfit-act="hide_ahoge">藏呆毛</button>
+          </div>
+        </div>
+        <div class="ctx-sep"></div>
+        <button type="button" data-act="mute" id="ctx-mute">🔊 关闭桌面播音</button>
+        <button type="button" data-act="lock" id="ctx-lock">🛡 穿透锁定（防误触）</button>
+        <button type="button" data-act="frame_upper">🖼 取景：上半身（推荐）</button>
+        <button type="button" data-act="frame_closeup">🖼 取景：近景特写</button>
+        <button type="button" data-act="frame_full">🖼 取景：全身立绘</button>
+        <div class="ctx-sep"></div>
+        <button type="button" data-act="clear_exp">✨ 清除临时表情 / 停曲</button>
+        <button type="button" data-act="reset_pos">↺ 重置位置与缩放</button>
+        <button type="button" data-act="hide">👁 暂时隐藏到托盘</button>
+      </div>
+
+      <!-- 加载/异常提示 -->
+      <div id="status-overlay" class="status-overlay" hidden>正在唤醒大肥鱼…</div>
+    </div>
+
+    <script src="vendor/live2dcubismcore.min.js"></script>
+    <script src="vendor/pixi.min.js"></script>
+    <script src="vendor/cubism4.min.js"></script>
+    <script src="pet.js"></script>
+  </body>
+</html>
