@@ -1751,13 +1751,14 @@
     const sa = state.speechAct;
     const ftActive = sa.followThroughUntilMs > nowMs;
     const watchFocusActive = isVideoFocusActive();
+    const winX =
+      typeof winCfg.x === "number" && winCfg.x >= 0
+        ? winCfg.x
+        : (typeof window.screenX === "number" ? window.screenX : -1);
+    const screenW =
+      typeof screen !== "undefined" && screen.availWidth > 0 ? screen.availWidth : 1920;
     const watchLookDir =
-      typeof window.screenX === "number" &&
-      typeof screen !== "undefined" &&
-      screen.availWidth > 0 &&
-      window.screenX + (window.innerWidth || 360) * 0.5 < screen.availWidth * 0.5
-        ? 1
-        : -1;
+      winX >= 0 && winX + (window.innerWidth || 360) * 0.5 < screenW * 0.5 ? 1 : -1;
     let targetGx = 0;
     let targetGy = 0;
     if (!state.dazing) {
@@ -3793,6 +3794,12 @@
         state.hostVisible = !!msg.visible;
         if (state.hostVisible) markActive();
       } else if (msg.type === "host_rect") {
+        if (state.cfg && state.cfg.window) {
+          if (typeof msg.x === "number") state.cfg.window.x = msg.x;
+          if (typeof msg.y === "number") state.cfg.window.y = msg.y;
+          if (typeof msg.width === "number") state.cfg.window.width = msg.width;
+          if (typeof msg.height === "number") state.cfg.window.height = msg.height;
+        }
         sendWs({
           type: "window_rect",
           x: msg.x,
@@ -4423,6 +4430,9 @@
       ctxWatchStop.hidden = !state.watch.active;
     }
     if (state.watch.active && !prevActive) {
+      state.music.level = 0;
+      state.music.beat = 0;
+      state.music.earPulse = 0;
       triggerEar("perk", 1.8);
       applyMicro("smile", 3.2);
       markActive(true);

@@ -89,20 +89,22 @@ class PetLocalServer:
         return f"{self.base_url}/pet/index.html?mode=preview" if self.port else ""
 
     def _cors_headers(self, request: web.Request) -> dict[str, str]:
-        origin = request.headers.get("Origin") or ""
-        allow = "*"
-        if origin and (
-            origin.startswith("http://127.0.0.1")
-            or origin.startswith("http://localhost")
-            or origin == "null"
-        ):
-            allow = origin
-        return {
-            "Access-Control-Allow-Origin": allow,
+        origin = (request.headers.get("Origin") or "").strip()
+        headers = {
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type, X-Pet-Token",
             "Cache-Control": "no-store",
         }
+        if not origin:
+            return headers
+        if (
+            origin.startswith("http://127.0.0.1")
+            or origin.startswith("http://localhost")
+            or origin == "null"
+        ):
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Vary"] = "Origin"
+        return headers
 
     def _spawn(self, coro: Awaitable[Any]) -> asyncio.Task:
         t = asyncio.create_task(coro)
